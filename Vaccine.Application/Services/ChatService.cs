@@ -1,0 +1,113 @@
+﻿using Vaccine.Application.DTOs;
+using Vaccine.Application.Interfaces;
+using Vaccine.Domain.Entities;
+using Vaccine.Domain.Interfaces;
+
+namespace Vaccine.Application.Services
+{
+    public class ChatService : IChatService
+    {
+        private readonly IRepository<ChatSession> _sessionRepository;
+        private readonly IRepository<ChatMessage> _messageRepository;
+        private readonly ICurrentUserService _currentUserService;
+
+        public ChatService(IRepository<ChatSession> sessionRepository,
+                           ICurrentUserService currentUserService,
+                           IRepository<ChatMessage> messageRepository)
+        {
+            _sessionRepository = sessionRepository;
+            _currentUserService = currentUserService;
+            _messageRepository = messageRepository;
+        }
+
+        private Guid GetUserId()
+        {
+            var userIdStr = _currentUserService.IdUser;
+            if (string.IsNullOrEmpty(userIdStr))
+            {
+                throw new Exception("User was not found");
+            }
+            return Guid.Parse(userIdStr);
+        }
+
+        public async Task<List<ChatSessionDto>> GetUserChatSessionsAsync()
+        {
+            Guid userId = GetUserId();
+
+            var sessions = await _sessionRepository.GetAllAsync();
+
+            return sessions.Where(x => x.IdUser == userId)
+                           .OrderByDescending(x => x.CreatedDate)
+                           .Select(x => new ChatSessionDto
+                           {
+                               IdChatSession = x.IdChatSession,
+                               Title = x.Tittle,
+                               CreatedDate = x.CreatedDate ?? DateTime.MinValue,
+                           }).ToList();
+        }
+
+        public async Task<List<ChatMessageDto>> GetChatHistoryAsync(Guid sessionId)
+        {
+
+            var msgs = await _messageRepository.GetAllAsync();
+            return msgs.Where(x => x.IdChatSession == sessionId)
+                        .OrderBy(x => x.CreatedDate)
+                        .Select(x => new ChatMessageDto
+                        {
+                            IdChatMessage = x.IdChatMessage,
+                            MsgContent = x.MsgContent,
+                            IsFromUser = x.IsFromUser ?? false,
+                            CreatedDate = x.CreatedDate ?? DateTime.MinValue,
+                        }).ToList();
+        }
+
+        public async Task<AskResponseDto> AskQuestionAsync(AskRequestDto request)
+        {
+            Guid userId = GetUserId();
+            Guid sessionId;
+            if (request.IdChatSession == null || request.IdChatSession == Guid.Empty)
+            {
+                sessionId = Guid.NewGuid();
+                await _sessionRepository.AddAsync(new ChatSession
+                {
+                    IdChatSession = sessionId,
+                    IdUser = userId,
+                    Tittle = request.Question.Length > 20 ? request.Question.Substring(0, 20) + "..." : request.Question,
+                    CreatedDate = DateTime.UtcNow,
+                    Status = 1,
+                    CreatedBy = userId.ToString(),
+                    Description = "Auto-created by System",
+                });
+            }
+            else
+            {
+                sessionId = request.IdChatSession.Value;
+            }
+            await _messageRepository.AddAsync(new ChatMessage
+            {
+                IdChatMessage = Guid.NewGuid(),
+                IdChatSession = sessionId,
+                MsgContent = request.Question,
+                IsFromUser = true,
+                CreatedDate = DateTime.UtcNow,
+                Status = 1,
+                CreatedBy = userId.ToString() 
+            });
+            string aiResponse = "AI Response: " + request.Question;
+
+            await _messageRepository.AddAsync(new ChatMessage
+            {
+                IdChatMessage = Guid.NewGuid(),
+                IdChatSession = sessionId,
+                MsgContent = aiResponse,
+                IsFromUser = false,
+                CreatedDate = DateTime.UtcNow,
+                Status = 1,
+                CreatedBy = "AI"
+            });
+
+            await _messageRepository.SaveChangesAsync();
+            return new AskResponseDto { IdChatSession = sessionId, Answer = aiResponse };
+        }
+    }
+}
