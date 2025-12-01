@@ -1,5 +1,6 @@
 ﻿using Vaccine.Application.DTOs;
 using Vaccine.Application.Interfaces;
+using Vaccine.Domain.Constants;
 using Vaccine.Domain.Entities;
 using Vaccine.Domain.Interfaces;
 
@@ -36,7 +37,8 @@ namespace Vaccine.Application.Services
 
             var sessions = await _sessionRepository.GetAllAsync();
 
-            return sessions.Where(x => x.IdUser == userId)
+            return sessions.Where(x => x.IdUser == userId
+                            && x.Status == (int)CommonStatus.Active)
                            .OrderByDescending(x => x.CreatedDate)
                            .Select(x => new ChatSessionDto
                            {
@@ -50,7 +52,8 @@ namespace Vaccine.Application.Services
         {
 
             var msgs = await _messageRepository.GetAllAsync();
-            return msgs.Where(x => x.IdChatSession == sessionId)
+            return msgs.Where(x => x.IdChatSession == sessionId
+                        && x.Status == (int)CommonStatus.Active)
                         .OrderBy(x => x.CreatedDate)
                         .Select(x => new ChatMessageDto
                         {
@@ -74,7 +77,7 @@ namespace Vaccine.Application.Services
                     IdUser = userId,
                     Tittle = request.Question.Length > 20 ? request.Question.Substring(0, 20) + "..." : request.Question,
                     CreatedDate = DateTime.UtcNow,
-                    Status = 1,
+                    Status = (int)CommonStatus.Active,
                     CreatedBy = userId.ToString(),
                     Description = "Auto-created by System",
                 });
@@ -90,7 +93,7 @@ namespace Vaccine.Application.Services
                 MsgContent = request.Question,
                 IsFromUser = true,
                 CreatedDate = DateTime.UtcNow,
-                Status = 1,
+                Status = (int)CommonStatus.Active,
                 CreatedBy = userId.ToString() 
             });
             string aiResponse = "AI Response: " + request.Question;
@@ -102,7 +105,7 @@ namespace Vaccine.Application.Services
                 MsgContent = aiResponse,
                 IsFromUser = false,
                 CreatedDate = DateTime.UtcNow,
-                Status = 1,
+                Status = (int)CommonStatus.Active,
                 CreatedBy = "AI"
             });
 

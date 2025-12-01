@@ -35,11 +35,11 @@ namespace Vaccine.API.Controllers
             }
         }
         [HttpGet("History/{sessionId}")]
-        public async Task<IActionResult> GetHistory(Guid sessionId)
+        public async Task<IActionResult> GetHistory(Guid idSession)
         {
             try
             {
-                var result = await _chatService.GetChatHistoryAsync(sessionId);
+                var result = await _chatService.GetChatHistoryAsync(idSession);
                 return Ok(result);
             }
             catch (Exception ex)
