@@ -112,5 +112,23 @@ namespace Vaccine.Application.Services
             await _messageRepository.SaveChangesAsync();
             return new AskResponseDto { IdChatSession = sessionId, Answer = aiResponse };
         }
+        public async Task<bool> DeleteChatSessionAsync(Guid sessionId)
+        {
+            Guid userId = GetUserId();
+            var session = await _sessionRepository.GetByIdAsync(sessionId);
+            if (session == null)
+            {
+                throw new Exception("Chat session not found");
+            }
+            if (session.IdUser != userId)
+            {
+                throw new Exception("You are not authorized to delete this chat session");
+            }
+            session.Status = (int)CommonStatus.Inactive;
+            _sessionRepository.Update(session);
+            await _sessionRepository.SaveChangesAsync();
+
+            return true;
+        }
     }
 }

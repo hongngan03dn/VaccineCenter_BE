@@ -12,5 +12,6 @@ namespace Vaccine.Application.Interfaces
         Task<List<ChatSessionDto>> GetUserChatSessionsAsync();
         Task<List<ChatMessageDto>> GetChatHistoryAsync(Guid sessionId);
         Task<AskResponseDto> AskQuestionAsync(AskRequestDto request);
+        Task<bool> DeleteChatSessionAsync(Guid sessionId);
     }
 }

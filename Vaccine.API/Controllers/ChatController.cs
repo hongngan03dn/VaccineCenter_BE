@@ -55,7 +55,7 @@ namespace Vaccine.API.Controllers
             {
                 if (request == null || string.IsNullOrWhiteSpace(request.Question))
                 {
-                    return BadRequest("Câu hỏi không được để trống.");
+                    return BadRequest("Question cannot be empty.");
                 }
                 var result = await _chatService.AskQuestionAsync(request);
 
@@ -67,5 +67,32 @@ namespace Vaccine.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
+        [HttpDelete("Delete/{idSession}")]
+        public async Task<IActionResult> DeleteSession(Guid idSession)
+        {
+            try
+            {
+                if (idSession == Guid.Empty)
+                {
+                    return BadRequest("Invalid session ID.");
+                }
+                var result = await _chatService.DeleteChatSessionAsync(idSession);
+
+                if (result)
+                {
+                    return Ok(new { Message = "Chat session deleted successfully." });
+                }
+                else
+                {
+                    return BadRequest("Unable to delete chat session.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Message: {ex.Message} \n InnerException: {ex.InnerException}");
+                return BadRequest(ex.Message);
+            }
+        }
+
     }
 }
