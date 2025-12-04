@@ -34,7 +34,7 @@ namespace Vaccine.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
-        [HttpGet("History/{sessionId}")]
+        [HttpGet("History/{idSession}")]
         public async Task<IActionResult> GetHistory(Guid idSession)
         {
             try
