@@ -93,6 +93,31 @@ namespace Vaccine.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
+        [HttpDelete("DeleteMessage/{idMessage}")]
+        public async Task<IActionResult> DeleteMessage(Guid idMessage)
+        {
+            try
+            {
+                if (idMessage == Guid.Empty)
+                {
+                    return BadRequest("Invalid message ID.");
+                }
+                var result = await _chatService.DeleteMessageAsync(idMessage);
+                if (result)
+                {
+                    return Ok(new { Message = "Chat message deleted successfully." });
+                }
+                else
+                {
+                    return BadRequest("Unable to delete chat message.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Message: {ex.Message} \n InnerException: {ex.InnerException}");
+                return BadRequest(ex.Message);
+            }
+        }
 
     }
 }

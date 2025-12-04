@@ -50,8 +50,19 @@ namespace Vaccine.Application.Services
 
         public async Task<List<ChatMessageDto>> GetChatHistoryAsync(Guid sessionId)
         {
+            Guid userId = GetUserId();
+            var session = await _sessionRepository.GetByIdAsync(sessionId);
+            if (session == null || session.Status == (int)CommonStatus.Inactive)
+            {
+                throw new Exception("Chat session not found");
+            }
 
+            if (session.IdUser != userId)
+            {
+                throw new Exception("You are not authorized to view this chat session");
+            }
             var msgs = await _messageRepository.GetAllAsync();
+
             return msgs.Where(x => x.IdChatSession == sessionId
                         && x.Status == (int)CommonStatus.Active)
                         .OrderBy(x => x.CreatedDate)
@@ -68,6 +79,7 @@ namespace Vaccine.Application.Services
         {
             Guid userId = GetUserId();
             Guid sessionId;
+
             if (request.IdChatSession == null || request.IdChatSession == Guid.Empty)
             {
                 sessionId = Guid.NewGuid();
@@ -85,6 +97,17 @@ namespace Vaccine.Application.Services
             else
             {
                 sessionId = request.IdChatSession.Value;
+                var session = await _sessionRepository.GetByIdAsync(sessionId);
+
+                if (session == null || session.Status == (int)CommonStatus.Inactive)
+                {
+                    throw new Exception("Chat session not found");
+                }
+
+                if (session.IdUser != userId)
+                {
+                    throw new Exception("You are not authorized to add message to this session");
+                }
             }
             await _messageRepository.AddAsync(new ChatMessage
             {
@@ -94,7 +117,7 @@ namespace Vaccine.Application.Services
                 IsFromUser = true,
                 CreatedDate = DateTime.UtcNow,
                 Status = (int)CommonStatus.Active,
-                CreatedBy = userId.ToString() 
+                CreatedBy = userId.ToString()
             });
             string aiResponse = "AI Response: " + request.Question;
 
@@ -110,25 +133,61 @@ namespace Vaccine.Application.Services
             });
 
             await _messageRepository.SaveChangesAsync();
-            return new AskResponseDto { IdChatSession = sessionId, Answer = aiResponse };
+
+            return new AskResponseDto
+            {
+                IdChatSession = sessionId,
+                Answer = aiResponse
+            };
         }
+
         public async Task<bool> DeleteChatSessionAsync(Guid sessionId)
         {
             Guid userId = GetUserId();
             var session = await _sessionRepository.GetByIdAsync(sessionId);
             if (session == null)
+                throw new Exception("Chat session not found");
+            if (session.IdUser != userId)
+                throw new Exception("You are not authorized to delete this chat session");
+            session.Status = (int)CommonStatus.Inactive;
+            _sessionRepository.Update(session);
+            var messages = await _messageRepository.GetAllAsync();
+            var targetMessages = messages.Where(x => x.IdChatSession == sessionId).ToList();
+
+            foreach (var msg in targetMessages)
+            {
+                msg.Status = (int)CommonStatus.Inactive;
+                _messageRepository.Update(msg);
+            }
+
+            await _messageRepository.SaveChangesAsync();
+            await _sessionRepository.SaveChangesAsync();
+
+            return true;
+        }
+        public async Task<bool> DeleteMessageAsync(Guid messageId)
+        {
+            Guid userId = GetUserId();
+            var message = await _messageRepository.GetByIdAsync(messageId);
+            if (message == null || message.Status == (int)CommonStatus.Inactive)
+            {
+                throw new Exception("Message not found");
+            }
+            var session = await _sessionRepository.GetByIdAsync(message.IdChatSession);
+            if (session == null || session.Status == (int)CommonStatus.Inactive)
             {
                 throw new Exception("Chat session not found");
             }
             if (session.IdUser != userId)
             {
-                throw new Exception("You are not authorized to delete this chat session");
+                throw new Exception("You are not authorized to delete this message");
             }
-            session.Status = (int)CommonStatus.Inactive;
-            _sessionRepository.Update(session);
-            await _sessionRepository.SaveChangesAsync();
-
+            message.Status = (int)CommonStatus.Inactive;
+            _messageRepository.Update(message);
+            await _messageRepository.SaveChangesAsync();
             return true;
         }
+
+
     }
 }
