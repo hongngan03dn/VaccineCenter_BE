@@ -38,13 +38,14 @@ namespace Vaccine.Application.Services
             var sessions = await _sessionRepository.GetAllAsync();
 
             return sessions.Where(x => x.IdUser == userId
-                            && x.Status == (int)CommonStatus.Active)
-                           .OrderByDescending(x => x.CreatedDate)
+                                    && x.Status == (int)CommonStatus.Active)
+                           .OrderByDescending(x => x.UpdatedDate ?? x.CreatedDate)
                            .Select(x => new ChatSessionDto
                            {
                                IdChatSession = x.IdChatSession,
-                               Title = x.Tittle,
+                               Title = x.Tittle, 
                                CreatedDate = x.CreatedDate ?? DateTime.MinValue,
+                               UpdatedDate = x.UpdatedDate ?? DateTime.MinValue
                            }).ToList();
         }
 
@@ -89,6 +90,7 @@ namespace Vaccine.Application.Services
                     IdUser = userId,
                     Tittle = request.Question.Length > 20 ? request.Question.Substring(0, 20) + "..." : request.Question,
                     CreatedDate = DateTime.UtcNow,
+                    UpdatedDate = DateTime.UtcNow,
                     Status = (int)CommonStatus.Active,
                     CreatedBy = userId.ToString(),
                     Description = "Auto-created by System",
@@ -96,7 +98,7 @@ namespace Vaccine.Application.Services
             }
             else
             {
-                sessionId = request.IdChatSession.Value;
+                sessionId = request.IdChatSession.Value; 
                 var session = await _sessionRepository.GetByIdAsync(sessionId);
 
                 if (session == null || session.Status == (int)CommonStatus.Inactive)
@@ -108,6 +110,9 @@ namespace Vaccine.Application.Services
                 {
                     throw new Exception("You are not authorized to add message to this session");
                 }
+                session.UpdatedDate = DateTime.UtcNow;
+                session.UpdatedBy = userId.ToString();
+                _sessionRepository.Update(session);
             }
             await _messageRepository.AddAsync(new ChatMessage
             {
@@ -120,7 +125,6 @@ namespace Vaccine.Application.Services
                 CreatedBy = userId.ToString()
             });
             string aiResponse = "AI Response: " + request.Question;
-
             await _messageRepository.AddAsync(new ChatMessage
             {
                 IdChatMessage = Guid.NewGuid(),
@@ -131,7 +135,6 @@ namespace Vaccine.Application.Services
                 Status = (int)CommonStatus.Active,
                 CreatedBy = "AI"
             });
-
             await _messageRepository.SaveChangesAsync();
 
             return new AskResponseDto

@@ -11,6 +11,7 @@ namespace Vaccine.Application.DTOs
         public Guid IdChatSession { get; set; }
         public string Title { get; set; }
         public DateTime CreatedDate { get; set; }
+        public DateTime UpdatedDate { get; set; }
     }
     public class ChatMessageDto
     {
