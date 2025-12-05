@@ -96,7 +96,7 @@ namespace Vaccine.Application.Services
                 {
                     IdChatSession = sessionId,
                     IdUser = userId,
-                    Tittle = request.Question.Length > 20 ? request.Question.Substring(0, 20) + "..." : request.Question,
+                    Tittle = request.Question.Length > 40 ? request.Question.Substring(0, 40) + "..." : request.Question,
                     CreatedDate = DateTime.UtcNow,
                     UpdatedDate = DateTime.UtcNow,
                     Status = (int)CommonStatus.Active,
