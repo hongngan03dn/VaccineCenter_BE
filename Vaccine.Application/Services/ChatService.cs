@@ -1,9 +1,12 @@
-﻿using Vaccine.Application.DTOs;
+﻿using System.Text;
+using System.Text.Json;
+using Vaccine.Application.DTOs;
 using Vaccine.Application.Interfaces;
 using Vaccine.Domain.Constants;
 using Vaccine.Domain.Entities;
 using Vaccine.Domain.Interfaces;
-
+using System.Net.Http;
+using Microsoft.Extensions.Configuration;
 namespace Vaccine.Application.Services
 {
     public class ChatService : IChatService
@@ -11,14 +14,20 @@ namespace Vaccine.Application.Services
         private readonly IRepository<ChatSession> _sessionRepository;
         private readonly IRepository<ChatMessage> _messageRepository;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IConfiguration _configuration;
 
         public ChatService(IRepository<ChatSession> sessionRepository,
                            ICurrentUserService currentUserService,
-                           IRepository<ChatMessage> messageRepository)
+                           IRepository<ChatMessage> messageRepository,
+                           IHttpClientFactory httpClientFactory,
+                           IConfiguration configuration)
         {
             _sessionRepository = sessionRepository;
             _currentUserService = currentUserService;
             _messageRepository = messageRepository;
+            _httpClientFactory = httpClientFactory;
+            _configuration = configuration;
         }
 
         private Guid GetUserId()
@@ -80,7 +89,6 @@ namespace Vaccine.Application.Services
         {
             Guid userId = GetUserId();
             Guid sessionId;
-
             if (request.IdChatSession == null || request.IdChatSession == Guid.Empty)
             {
                 sessionId = Guid.NewGuid();
@@ -98,18 +106,15 @@ namespace Vaccine.Application.Services
             }
             else
             {
-                sessionId = request.IdChatSession.Value; 
+                sessionId = request.IdChatSession.Value;
                 var session = await _sessionRepository.GetByIdAsync(sessionId);
 
                 if (session == null || session.Status == (int)CommonStatus.Inactive)
-                {
                     throw new Exception("Chat session not found");
-                }
 
                 if (session.IdUser != userId)
-                {
                     throw new Exception("You are not authorized to add message to this session");
-                }
+
                 session.UpdatedDate = DateTime.UtcNow;
                 session.UpdatedBy = userId.ToString();
                 _sessionRepository.Update(session);
@@ -124,7 +129,47 @@ namespace Vaccine.Application.Services
                 Status = (int)CommonStatus.Active,
                 CreatedBy = userId.ToString()
             });
-            string aiResponse = "AI Response: " + request.Question;
+            string aiResponse = "";
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+                string baseUrl = _configuration["AISettings:BaseUrl"] ?? "http://localhost:8000";
+
+                // Nối chuỗi để thành: http://localhost:8000/ask
+                string pythonApiUrl = $"{baseUrl}/ask";
+                var payload = new { question = request.Question };
+
+                var jsonContent = new StringContent(
+                    JsonSerializer.Serialize(payload),
+                    Encoding.UTF8,
+                    "application/json");
+
+                var response = await client.PostAsync(pythonApiUrl, jsonContent);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var responseString = await response.Content.ReadAsStringAsync();
+                    using (JsonDocument doc = JsonDocument.Parse(responseString))
+                    {
+                        if (doc.RootElement.TryGetProperty("answer", out JsonElement answerElement))
+                        {
+                            aiResponse = answerElement.GetString();
+                        }
+                        else
+                        {
+                            aiResponse = responseString;
+                        }
+                    }
+                }
+                else
+                {
+                    aiResponse = $"AI System Error: {response.StatusCode}";
+                }
+            }
+            catch (Exception ex)
+            {
+                aiResponse = "Không kết nối được với hệ thống AI. Chi tiết: " + ex.Message;
+            }
             await _messageRepository.AddAsync(new ChatMessage
             {
                 IdChatMessage = Guid.NewGuid(),
@@ -135,6 +180,7 @@ namespace Vaccine.Application.Services
                 Status = (int)CommonStatus.Active,
                 CreatedBy = "AI"
             });
+
             await _messageRepository.SaveChangesAsync();
 
             return new AskResponseDto
