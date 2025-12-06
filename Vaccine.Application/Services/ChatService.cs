@@ -7,6 +7,7 @@ using Vaccine.Domain.Entities;
 using Vaccine.Domain.Interfaces;
 using System.Net.Http;
 using Microsoft.Extensions.Configuration;
+
 namespace Vaccine.Application.Services
 {
     public class ChatService : IChatService
@@ -43,16 +44,14 @@ namespace Vaccine.Application.Services
         public async Task<List<ChatSessionDto>> GetUserChatSessionsAsync()
         {
             Guid userId = GetUserId();
-
             var sessions = await _sessionRepository.GetAllAsync();
 
-            return sessions.Where(x => x.IdUser == userId
-                                    && x.Status == (int)CommonStatus.Active)
+            return sessions.Where(x => x.IdUser == userId && x.Status == (int)CommonStatus.Active)
                            .OrderByDescending(x => x.UpdatedDate ?? x.CreatedDate)
                            .Select(x => new ChatSessionDto
                            {
                                IdChatSession = x.IdChatSession,
-                               Title = x.Tittle, 
+                               Title = x.Tittle,
                                CreatedDate = x.CreatedDate ?? DateTime.MinValue,
                                UpdatedDate = x.UpdatedDate ?? DateTime.MinValue
                            }).ToList();
@@ -73,8 +72,7 @@ namespace Vaccine.Application.Services
             }
             var msgs = await _messageRepository.GetAllAsync();
 
-            return msgs.Where(x => x.IdChatSession == sessionId
-                        && x.Status == (int)CommonStatus.Active)
+            return msgs.Where(x => x.IdChatSession == sessionId && x.Status == (int)CommonStatus.Active)
                         .OrderBy(x => x.CreatedDate)
                         .Select(x => new ChatMessageDto
                         {
@@ -119,9 +117,10 @@ namespace Vaccine.Application.Services
                 session.UpdatedBy = userId.ToString();
                 _sessionRepository.Update(session);
             }
+            var currentUserMsgId = Guid.NewGuid();
             await _messageRepository.AddAsync(new ChatMessage
             {
-                IdChatMessage = Guid.NewGuid(),
+                IdChatMessage = currentUserMsgId,
                 IdChatSession = sessionId,
                 MsgContent = request.Question,
                 IsFromUser = true,
@@ -129,21 +128,38 @@ namespace Vaccine.Application.Services
                 Status = (int)CommonStatus.Active,
                 CreatedBy = userId.ToString()
             });
+            await _messageRepository.SaveChangesAsync();
             string aiResponse = "";
             try
             {
+                var allMessages = await _messageRepository.GetAllAsync();
+                var historyForAi = allMessages
+                    .Where(x => x.IdChatSession == sessionId
+                             && x.Status == (int)CommonStatus.Active
+                             && x.IdChatMessage != currentUserMsgId) 
+                    .OrderBy(x => x.CreatedDate)
+                    .Select(x => new
+                    {
+                        role = (x.IsFromUser ?? false) ? "user" : "assistant",
+                        content = x.MsgContent
+                    })
+                    .ToList();
+
+                // Cấu hình HTTP Client
                 var client = _httpClientFactory.CreateClient();
                 string baseUrl = _configuration["AISettings:BaseUrl"] ?? "http://localhost:8000";
-
-                // Nối chuỗi để thành: http://localhost:8000/ask
                 string pythonApiUrl = $"{baseUrl}/ask";
-                var payload = new { question = request.Question };
+                var payload = new
+                {
+                    question = request.Question,
+                    session_id = sessionId.ToString(),
+                    conversation_history = historyForAi
+                };
 
                 var jsonContent = new StringContent(
                     JsonSerializer.Serialize(payload),
                     Encoding.UTF8,
                     "application/json");
-
                 var response = await client.PostAsync(pythonApiUrl, jsonContent);
 
                 if (response.IsSuccessStatusCode)
@@ -163,7 +179,7 @@ namespace Vaccine.Application.Services
                 }
                 else
                 {
-                    aiResponse = $"AI System Error: {response.StatusCode}";
+                    aiResponse = $"Lỗi hệ thống AI (Status: {response.StatusCode})";
                 }
             }
             catch (Exception ex)
@@ -214,6 +230,7 @@ namespace Vaccine.Application.Services
 
             return true;
         }
+
         public async Task<bool> DeleteMessageAsync(Guid messageId)
         {
             Guid userId = GetUserId();
@@ -236,7 +253,5 @@ namespace Vaccine.Application.Services
             await _messageRepository.SaveChangesAsync();
             return true;
         }
-
-
     }
 }

@@ -70,7 +70,7 @@ namespace Vaccine.Application.Services
             var user = await _userRepository.FirstOrDefaultAsync(x => x.Email == request.Email && x.Status == (int)CommonStatus.Active);
             if (user == null)
             {
-                throw new Exception("User was nnot found.");
+                throw new Exception("User was not found.");
             }
 
             var verifyResult = _passwordHasher.VerifyHashedPassword(user, user.Password, request.Password);

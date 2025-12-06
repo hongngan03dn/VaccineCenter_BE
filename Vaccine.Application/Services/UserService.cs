@@ -45,10 +45,6 @@ namespace Vaccine.Application.Services
 
         public async Task<bool> ChangePasswordAsync(ChangePasswordDto request)
         {
-            if (request.NewPassword != request.ConfirmNewPassword)
-            {
-                throw new Exception("New password confirmation does not match.");
-            }
 
             Guid idUser = Guid.Parse(_currentUserService.IdUser);
             var user = await _userRepository.FirstOrDefaultAsync(x => x.IdUser == idUser && x.Status == (int)CommonStatus.Active);
