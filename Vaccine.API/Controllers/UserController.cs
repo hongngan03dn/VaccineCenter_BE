@@ -36,5 +36,20 @@ namespace Vaccine.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
+
+        [HttpPost("ChangePassword")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto request)
+        {
+            try
+            {
+                await _userService.ChangePasswordAsync(request);
+                return Ok(new { message = "Password changed successfully." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Change password failed");
+                return BadRequest(new { message = ex.Message });
+            }
+        }
     }
 }

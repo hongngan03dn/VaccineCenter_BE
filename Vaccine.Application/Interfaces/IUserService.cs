@@ -10,5 +10,6 @@ namespace Vaccine.Application.Interfaces
     public interface IUserService
     {
         Task<UserDto> GetProfileAsync();
+        Task<bool> ChangePasswordAsync(ChangePasswordDto request);
     }
 }

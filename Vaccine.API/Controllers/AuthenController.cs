@@ -92,11 +92,11 @@ namespace Vaccine.API.Controllers
             {
                 if (string.IsNullOrEmpty(request.Email))
                 {
-                    return BadRequest("Email không được để trống.");
+                    return BadRequest("Email is required.");
                 }
                 await _authenService.ForgotPasswordAsync(request.Email);
 
-                return Ok(new { message = "Đổi mật khẩu thành công, mật khẩu mới đã được gửi đến hộp thư của bạn." });
+                return Ok(new { message = "Password changed successfully. The new password has been sent to your email." });
             }
             catch (Exception ex)
             {
