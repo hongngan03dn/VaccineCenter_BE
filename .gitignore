@@ -399,3 +399,6 @@ FodyWeavers.xsd
 
 # customize
 **/appsettings.*.json
+
+# cloudflared binary
+cloudflared.exe

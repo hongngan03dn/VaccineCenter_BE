@@ -21,16 +21,19 @@ namespace Vaccine.Application.Services
         private readonly IPasswordHasher<User> _passwordHasher;
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<Role> _roleRepository;
+        private readonly IEmailService _emailService;
 
         public AuthenService(ILogger<AuthenService> logger,
                              IPasswordHasher<User> passwordHasher,
                              IRepository<User> userRepository, 
-                             IRepository<Role> roleRepository) 
+                             IRepository<Role> roleRepository,
+                             IEmailService emailService) 
         {
             _logger = logger;
             _passwordHasher = passwordHasher;
             _userRepository = userRepository;
             _roleRepository = roleRepository;
+            _emailService = emailService;
         }
 
         public async Task<User> RegisterAsync(RegisterDto request)
@@ -88,6 +91,52 @@ namespace Vaccine.Application.Services
             }
 
             return user.IdRoleNavigation.Name;
+        }
+        public async Task ForgotPasswordAsync(string email)
+        {
+            var user = await _userRepository.FirstOrDefaultAsync(x => x.Email == email && x.Status == (int)CommonStatus.Active);
+
+            if (user == null)
+            {
+                throw new Exception("Email không tồn tại trong hệ thống.");
+            }
+            string newPassword = GenerateRandomPassword(8); 
+            user.Password = _passwordHasher.HashPassword(user, newPassword);
+
+            _userRepository.Update(user);
+            await _userRepository.SaveChangesAsync();
+            string subject = "Thông báo mật khẩu mới";
+
+            string body = $@"
+            Xin chào {user.FullName},<br/><br/>
+
+            Mật khẩu của bạn đã được hệ thống đặt lại thành công.<br/>
+            Mật khẩu mới của bạn là: <b>{newPassword}</b><br/><br/>
+
+            Vui lòng đăng nhập và thay đổi mật khẩu ngay lập tức để đảm bảo an toàn tài khoản.<br/><br/>
+
+            Trân trọng,<br/>
+            VaxBot-Tư vấn Vaccine
+            ";
+
+
+            try
+            {
+                await _emailService.SendEmailAsync(email, subject, body);
+                _logger.LogInformation($"Sent new random password to {email}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Failed to send password email to {email}");
+                throw new Exception("Password reset, but failed to send email. Please contact support.");
+            }
+        }
+        private string GenerateRandomPassword(int length)
+        {
+            const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+            var random = new Random();
+            return new string(Enumerable.Repeat(chars, length)
+                .Select(s => s[random.Next(s.Length)]).ToArray());
         }
     }
 }

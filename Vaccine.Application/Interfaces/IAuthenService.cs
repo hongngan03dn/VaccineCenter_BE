@@ -14,5 +14,6 @@ namespace Vaccine.Application.Interfaces
 
         Task<User> LoginAsync(LoginDto request);
         Task<string> GetRoleByIdUser(Guid idUser);
+        Task ForgotPasswordAsync(string email);
     }
 }

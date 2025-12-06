@@ -85,5 +85,24 @@ namespace Vaccine.API.Controllers
 
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
+        [HttpPost("ForgotPassword")]
+        public async Task<IActionResult> ForgotPasswordAsync([FromBody] ForgotPasswordDto request)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(request.Email))
+                {
+                    return BadRequest("Email không được để trống.");
+                }
+                await _authenService.ForgotPasswordAsync(request.Email);
+
+                return Ok(new { message = "Đổi mật khẩu thành công, mật khẩu mới đã được gửi đến hộp thư của bạn." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Message: {ex.Message} \n InnerException: {ex.InnerException}");
+                return BadRequest(ex.Message);
+            }
+        }
     }
 }

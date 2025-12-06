@@ -11,6 +11,7 @@ using Vaccine.Domain.Entities;
 using Vaccine.Domain.Interfaces;
 using Vaccine.Infrastructure.Data;
 using Vaccine.Infrastructure.Repositories;
+using Vaccine.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,6 +31,7 @@ builder.Services.AddControllers(options =>
     options.Filters.Add<ApiResponseFilter>();
 });
 builder.Services.AddHttpClient();
+
 
 builder.Services.AddDbContext<VaccineDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -74,6 +76,8 @@ builder.Services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
 builder.Services.AddScoped<IAuthenService, AuthenService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IChatService, ChatService>();
+
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 var app = builder.Build();
 
